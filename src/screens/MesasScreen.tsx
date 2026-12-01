@@ -884,9 +884,7 @@ export function MesasScreen() {
                 <Pressable
                   onPress={() => {
                     if (modoFusion) {
-                      if (ocupada) {
-                        handleSeleccionarMesaFusion(item);
-                      }
+                      handleSeleccionarMesaFusion(item);
                     } else {
                       handleEntrarMesa(item);
                       setMesaMenuAbierto(null);
@@ -902,7 +900,6 @@ export function MesasScreen() {
                     estilos.mesaCard,
                     pressed && estilos.mesaCardPresionada,
                     estaSeleccionada && estilos.mesaCardSeleccionada,
-                    !ocupada && modoFusion && estilos.mesaCardDeshabilitada,
                   ]}
                 >
                   {estaSeleccionada ? (
@@ -1136,9 +1133,6 @@ const estilos = StyleSheet.create({
     borderWidth: 3,
     borderColor: colores.brand.primary,
     backgroundColor: colores.brand.primary + '10',
-  },
-  mesaCardDeshabilitada: {
-    opacity: 0.4,
   },
   fusionBadge: {
     alignItems: 'center',
