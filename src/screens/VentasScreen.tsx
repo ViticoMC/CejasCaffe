@@ -30,6 +30,7 @@ import {
   fechaDePeriodo,
   formatearFechaHora,
   granularidadDePeriodo,
+  offsetParaFecha,
   rangoDePeriodo,
   rangoDePeriodoAnterior,
   tituloDePeriodo,
@@ -51,6 +52,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { CantidadInput } from '../ui/CantidadInput';
 import { Card } from '../ui/Card';
+import { CalendarioSelector } from '../ui/CalendarioSelector';
 import { ChipSelector, type OpcionChip } from '../ui/ChipSelector';
 import { EmptyState } from '../ui/EmptyState';
 import { FechaSelector } from '../ui/FechaSelector';
@@ -117,7 +119,6 @@ export function VentasScreen() {
   const [eliminando, setEliminando] = useState<Venta | null>(null);
   const [modalCalendario, setModalCalendario] = useState(false);
   const [fechaSeleccionada, setFechaSeleccionada] = useState<Date>(() => new Date());
-  const [calendarioId, setCalendarioId] = useState(0);
   const [vistaActiva, setVistaActiva] = useState<'lista' | 'estadisticas'>('lista');
   const [statsProducto, setStatsProducto] = useState<EstadisticaProducto[]>([]);
   const [statsTendencia, setStatsTendencia] = useState<PuntoTendencia[]>([]);
@@ -309,16 +310,12 @@ export function VentasScreen() {
 
   const abrirCalendario = () => {
     setFechaSeleccionada(fechaDePeriodo(periodo, offset));
-    setCalendarioId((c) => c + 1);
     setModalCalendario(true);
   };
 
   const aplicarDia = (fecha: Date) => {
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
     const dia = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
-    setOffset(Math.round((dia.getTime() - hoy.getTime()) / 86400000));
-    setPeriodo('hoy');
+    setOffset(offsetParaFecha(periodo, dia));
     setModalCalendario(false);
   };
 
@@ -454,16 +451,6 @@ export function VentasScreen() {
 
       <View style={estilos.zonaFiltros}>
         <View style={estilos.filaPeriodo}>
-          {periodo !== 'todo' && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Periodo anterior"
-              onPress={() => setOffset((o) => o - 1)}
-              style={estilos.botonFlecha}
-            >
-              <Feather name="chevron-left" size={20} color={colores.brand.primary} />
-            </Pressable>
-          )}
           <View style={estilos.centroPeriodo}>
             <ChipSelector
               opciones={OPCIONES_PERIODO}
@@ -480,24 +467,16 @@ export function VentasScreen() {
           {periodo !== 'todo' && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Periodo siguiente"
-              onPress={() => setOffset((o) => o + 1)}
-              style={estilos.botonFlecha}
+              accessibilityLabel="Elegir fecha en calendario"
+              onPress={abrirCalendario}
+              style={({ pressed }) => [
+                estilos.botonCalendario,
+                pressed && estilos.presionado,
+              ]}
             >
-              <Feather name="chevron-right" size={20} color={colores.brand.primary} />
+              <Feather name="calendar" size={18} color={colores.brand.accent} />
             </Pressable>
           )}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Elegir un día específico"
-            onPress={abrirCalendario}
-            style={({ pressed }) => [
-              estilos.botonCalendario,
-              pressed && estilos.presionado,
-            ]}
-          >
-            <Feather name="calendar" size={18} color={colores.brand.accent} />
-          </Pressable>
         </View>
         <ChipSelector
           opciones={OPCIONES_TIPO}
@@ -679,8 +658,20 @@ export function VentasScreen() {
 
       <Modal
         visible={modalCalendario}
-        titulo="Ver un día específico"
-        subtitulo="Selecciona la fecha que quieres consultar"
+        titulo={
+          periodo === 'semana'
+            ? 'Elegir semana'
+            : periodo === 'mes'
+              ? 'Elegir mes'
+              : 'Elegir día'
+        }
+        subtitulo={
+          periodo === 'semana'
+            ? 'Selecciona cualquier día de la semana que quieres consultar'
+            : periodo === 'mes'
+              ? 'Selecciona cualquier día del mes que quieres consultar'
+              : 'Selecciona la fecha que quieres consultar'
+        }
         onClose={() => setModalCalendario(false)}
         footer={
           <>
@@ -691,7 +682,13 @@ export function VentasScreen() {
               style={estilos.botonMitad}
             />
             <Button
-              label="Ver día"
+              label={
+                periodo === 'semana'
+                  ? 'Ver semana'
+                  : periodo === 'mes'
+                    ? 'Ver mes'
+                    : 'Ver día'
+              }
               icon="calendar"
               onPress={() => aplicarDia(fechaSeleccionada)}
               style={estilos.botonMitad}
@@ -699,7 +696,7 @@ export function VentasScreen() {
           </>
         }
       >
-        <FechaSelector key={calendarioId} valor={fechaSeleccionada} onChange={setFechaSeleccionada} />
+        <CalendarioSelector valor={fechaSeleccionada} onChange={setFechaSeleccionada} />
       </Modal>
 
       <Modal
@@ -801,13 +798,6 @@ const estilos = StyleSheet.create({
   filaPeriodo: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  botonFlecha: {
-    width: 40,
-    height: 40,
-    borderRadius: radio.md,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   botonCalendario: {
     width: 40,
