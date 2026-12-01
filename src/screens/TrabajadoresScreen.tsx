@@ -29,7 +29,13 @@ import type {
   TotalesTrabajador,
   Trabajador,
 } from '../domain/tipos';
-import { rangoDePeriodo, TipoPeriodo } from '../domain/fechas';
+import {
+  fechaDePeriodo,
+  offsetParaFecha,
+  rangoDePeriodo,
+  tituloDePeriodo,
+  TipoPeriodo,
+} from '../domain/fechas';
 import { colores, espaciado, radio, sombra } from '../theme/tokens';
 import { formatearDinero, fuentes, tipografia } from '../theme/typography';
 import { useBottomSafe } from '../hooks/useBottomSafe';
@@ -37,6 +43,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { ChipSelector } from '../ui/ChipSelector';
+import { CalendarioSelector } from '../ui/CalendarioSelector';
 import { EmptyState } from '../ui/EmptyState';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
@@ -435,6 +442,7 @@ function FormularioEditarPago({ pago, onGuardar, onCancelar }: FormularioEditarP
 interface DetalleTrabajadorProps {
   trabajador: Trabajador;
   periodo: TipoPeriodo;
+  offset: number;
   onRegistrarPago: () => void;
   onVolver: () => void;
   key?: number;
@@ -443,6 +451,7 @@ interface DetalleTrabajadorProps {
 function DetalleTrabajador({
   trabajador,
   periodo,
+  offset,
   onRegistrarPago,
   onVolver,
 }: DetalleTrabajadorProps) {
@@ -462,7 +471,7 @@ function DetalleTrabajador({
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
-      const { desde, hasta } = rangoDePeriodo(periodo);
+      const { desde, hasta } = rangoDePeriodo(periodo, offset);
       const [lista, tot] = await Promise.all([
         listarPagosPorTrabajador(db, trabajador.id, desde, hasta),
         obtenerTotalesPorTrabajador(db, trabajador.id, desde, hasta),
@@ -472,7 +481,7 @@ function DetalleTrabajador({
     } finally {
       setCargando(false);
     }
-  }, [db, trabajador.id, periodo]);
+  }, [db, trabajador.id, periodo, offset]);
 
   useEffect(() => {
     cargar();
@@ -669,6 +678,9 @@ export function TrabajadoresScreen() {
   const [trabajadores, setTrabajadores] = useState<Trabajador[]>([]);
   const [cargando, setCargando] = useState(true);
   const [periodo, setPeriodo] = useState<TipoPeriodo>('todo');
+  const [offset, setOffset] = useState(0);
+  const [modalCalendario, setModalCalendario] = useState(false);
+  const [fechaSeleccionada, setFechaSeleccionada] = useState<Date>(() => new Date());
 
   // Modales CRUD
   const [formularioAbierto, setFormularioAbierto] = useState(false);
@@ -685,7 +697,7 @@ export function TrabajadoresScreen() {
   const recargar = useCallback(async () => {
     setCargando(true);
     try {
-      const { desde, hasta } = rangoDePeriodo(periodo);
+      const { desde, hasta } = rangoDePeriodo(periodo, offset);
       const lista = await listarTrabajadores(db);
 
       // Cargar totales en paralelo
@@ -699,11 +711,22 @@ export function TrabajadoresScreen() {
     } finally {
       setCargando(false);
     }
-  }, [db, periodo]);
+  }, [db, periodo, offset]);
 
   useEffect(() => {
     recargar();
   }, [recargar]);
+
+  const abrirCalendario = () => {
+    setFechaSeleccionada(fechaDePeriodo(periodo, offset));
+    setModalCalendario(true);
+  };
+
+  const aplicarDia = (fecha: Date) => {
+    const dia = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
+    setOffset(offsetParaFecha(periodo, dia));
+    setModalCalendario(false);
+  };
 
   // CRUD handlers
   const abrirNuevo = () => {
@@ -762,6 +785,7 @@ export function TrabajadoresScreen() {
         <DetalleTrabajador
           trabajador={detalle}
           periodo={periodo}
+          offset={offset}
           onRegistrarPago={() => setPagoAbierto(true)}
           onVolver={() => setDetalle(null)}
           key={detalleRefresco}
@@ -870,13 +894,36 @@ export function TrabajadoresScreen() {
 
       {/* Filtro período */}
       <View style={estilos.filtroContainer}>
-        <ChipSelector
-          opciones={OPCIONES_PERIODO}
-          seleccionado={periodo}
-          onSeleccionar={(v) => {
-            setPeriodo(v as TipoPeriodo);
-          }}
-        />
+        <View style={estilos.filaPeriodo}>
+          <View style={estilos.centroPeriodo}>
+            <ChipSelector
+              opciones={OPCIONES_PERIODO}
+              seleccionado={periodo}
+              onSeleccionar={(v) => {
+                setPeriodo(v as TipoPeriodo);
+                setOffset(0);
+              }}
+            />
+          </View>
+          {periodo !== 'todo' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Elegir fecha en calendario"
+              onPress={abrirCalendario}
+              style={({ pressed }) => [
+                estilos.botonCalendario,
+                pressed && estilos.presionado,
+              ]}
+            >
+              <Feather name="calendar" size={18} color={colores.brand.accent} />
+            </Pressable>
+          )}
+        </View>
+        {periodo !== 'todo' && (
+          <Text style={[tipografia.micro, estilos.tituloPeriodo]}>
+            {tituloDePeriodo(periodo, offset)}
+          </Text>
+        )}
       </View>
 
       {/* Lista */}
@@ -925,6 +972,50 @@ export function TrabajadoresScreen() {
             setEditando(null);
           }}
         />
+      </Modal>
+
+      {/* Modal calendario: elegir cualquier día, semana o mes */}
+      <Modal
+        visible={modalCalendario}
+        titulo={
+          periodo === 'semana'
+            ? 'Elegir semana'
+            : periodo === 'mes'
+              ? 'Elegir mes'
+              : 'Elegir día'
+        }
+        subtitulo={
+          periodo === 'semana'
+            ? 'Selecciona cualquier día de la semana que quieres consultar'
+            : periodo === 'mes'
+              ? 'Selecciona cualquier día del mes que quieres consultar'
+              : 'Selecciona la fecha que quieres consultar'
+        }
+        onClose={() => setModalCalendario(false)}
+        footer={
+          <>
+            <Button
+              label="Cancelar"
+              variant="secondary"
+              onPress={() => setModalCalendario(false)}
+              style={estilos.botonMitad}
+            />
+            <Button
+              label={
+                periodo === 'semana'
+                  ? 'Ver semana'
+                  : periodo === 'mes'
+                    ? 'Ver mes'
+                    : 'Ver día'
+              }
+              icon="calendar"
+              onPress={() => aplicarDia(fechaSeleccionada)}
+              style={estilos.botonMitad}
+            />
+          </>
+        }
+      >
+        <CalendarioSelector valor={fechaSeleccionada} onChange={setFechaSeleccionada} />
       </Modal>
 
       {/* Modal eliminar */}
@@ -991,6 +1082,30 @@ const estilos = StyleSheet.create({
   filtroContainer: {
     paddingHorizontal: espaciado['2xl'],
     paddingBottom: espaciado.md,
+  },
+  filaPeriodo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  botonCalendario: {
+    width: 40,
+    height: 40,
+    borderRadius: radio.md,
+    borderWidth: 1,
+    borderColor: colores.borde.default,
+    backgroundColor: colores.bg.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centroPeriodo: {
+    flex: 1,
+    gap: espaciado.xs,
+  },
+  tituloPeriodo: {
+    paddingLeft: espaciado.md,
+  },
+  presionado: {
+    opacity: 0.55,
   },
   lista: {
     paddingHorizontal: espaciado['2xl'],
