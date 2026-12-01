@@ -17,14 +17,17 @@ function aISOdia(fecha: Date, hora: string): string {
   )}T${hora}`;
 }
 
-function inicioSemanaLocal(offset: number): Date {
-  const hoy = new Date();
-  const diffLunes = (hoy.getDay() + 6) % 7;
+function inicioSemanaDe(fecha: Date, offset = 0): Date {
+  const diffLunes = (fecha.getDay() + 6) % 7;
   return new Date(
-    hoy.getFullYear(),
-    hoy.getMonth(),
-    hoy.getDate() - diffLunes + offset * 7,
+    fecha.getFullYear(),
+    fecha.getMonth(),
+    fecha.getDate() - diffLunes + offset * 7,
   );
+}
+
+function inicioSemanaLocal(offset: number): Date {
+  return inicioSemanaDe(new Date(), offset);
 }
 
 export function rangoDePeriodo(tipo: TipoPeriodo, offset = 0): RangoFechas {
@@ -63,6 +66,33 @@ export function rangoDePeriodo(tipo: TipoPeriodo, offset = 0): RangoFechas {
     }
     case "todo":
       return { desde: undefined, hasta: undefined };
+  }
+}
+
+export function offsetParaFecha(tipo: TipoPeriodo, fecha: Date): number {
+  const hoy = new Date();
+  switch (tipo) {
+    case "hoy": {
+      const actual = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+      const objetivo = new Date(
+        fecha.getFullYear(),
+        fecha.getMonth(),
+        fecha.getDate(),
+      );
+      return Math.round((objetivo.getTime() - actual.getTime()) / 86400000);
+    }
+    case "semana": {
+      const actual = inicioSemanaDe(hoy);
+      const objetivo = inicioSemanaDe(fecha);
+      return Math.round((objetivo.getTime() - actual.getTime()) / 604800000);
+    }
+    case "mes":
+      return (
+        (fecha.getFullYear() - hoy.getFullYear()) * 12 +
+        (fecha.getMonth() - hoy.getMonth())
+      );
+    case "todo":
+      return 0;
   }
 }
 
