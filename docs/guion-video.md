@@ -120,3 +120,5 @@ Un día en la cafetería, de la primera extracción al cierre. La cámara nunca 
 - Master **9:16** y derivar 16:9 (o al revés).
 - **CTA real** (link o WhatsApp) para fijar en el cierre.
 - ¿Voz en off? Recomendado: femenina cálida, 3 líneas máximo.
+
+<!-- test branch change -->
